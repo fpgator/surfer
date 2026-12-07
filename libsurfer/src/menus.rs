@@ -860,7 +860,7 @@ impl SystemState {
         group_target: MessageTarget<VisibleItemIndex>,
         type_limits_available: bool,
     ) {
-        use crate::displayed_item::{AnalogRenderStyle, AnalogSettings, AnalogYAxisScale};
+        use crate::displayed_item::{AnalogRenderStyle, AnalogYAxisScale};
 
         let current = variable.analog.as_ref().map(|a| a.settings);
         let current_style = current.map(|s| s.render_style);
@@ -868,7 +868,7 @@ impl SystemState {
 
         ui.label("Render style");
         if ui.radio(current.is_none(), "Off").clicked() && current.is_some() {
-            msgs.push(Message::SetAnalogSettings(group_target, None));
+            msgs.push(Message::SetAnalogRenderStyle(group_target, None));
         }
         for style in [AnalogRenderStyle::Step, AnalogRenderStyle::Interpolated] {
             if ui
@@ -876,11 +876,7 @@ impl SystemState {
                 .clicked()
                 && current_style != Some(style)
             {
-                let new = AnalogSettings {
-                    render_style: style,
-                    ..current.unwrap_or_default()
-                };
-                msgs.push(Message::SetAnalogSettings(group_target, Some(new)));
+                msgs.push(Message::SetAnalogRenderStyle(group_target, Some(style)));
             }
         }
 
@@ -888,17 +884,7 @@ impl SystemState {
 
         ui.label("Y-axis scale");
         for scale in [AnalogYAxisScale::Viewport, AnalogYAxisScale::Global] {
-            if ui
-                .radio(current_scale == Some(scale), scale.label())
-                .clicked()
-                && current_scale != Some(scale)
-            {
-                let new = AnalogSettings {
-                    y_axis_scale: scale,
-                    ..current.unwrap_or_default()
-                };
-                msgs.push(Message::SetAnalogSettings(group_target, Some(new)));
-            }
+            msgs.push(Message::SetAnalogYScale(group_target, scale));
         }
 
         let scale = AnalogYAxisScale::TypeLimits;
@@ -909,11 +895,7 @@ impl SystemState {
         if !type_limits_available {
             response.on_disabled_hover_text("Type range not available for this translator");
         } else if response.clicked() && current_scale != Some(scale) {
-            let new = AnalogSettings {
-                y_axis_scale: scale,
-                ..current.unwrap_or_default()
-            };
-            msgs.push(Message::SetAnalogSettings(group_target, Some(new)));
+            msgs.push(Message::SetAnalogYScale(group_target, scale));
         }
 
         ui.separator();
