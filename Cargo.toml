@@ -39,6 +39,7 @@ derive_more = { version = "2.1", default-features = false, features = [
     "display",
     "not",
     "debug",
+    "eq"
 ] }
 directories = "6.0"
 ecolor = { version = "0.37", features = ["serde"] }

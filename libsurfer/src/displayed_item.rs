@@ -143,10 +143,11 @@ impl AnalogSettings {
 ///
 /// Presence means enabled, None means disabled.
 /// NOTE: Clone is NOT derived - see manual impl below for undo/redo compatibility.
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, derive_more::PartialEq)]
 pub struct AnalogVarState {
     pub settings: AnalogSettings,
     #[serde(skip)]
+    #[partial_eq(skip)]
     pub cache: Option<Arc<AnalogCacheEntry>>,
 }
 
@@ -164,12 +165,6 @@ impl Clone for AnalogVarState {
             settings: self.settings,
             cache: None, // Intentionally not cloned - rebuilt on demand
         }
-    }
-}
-
-impl PartialEq for AnalogVarState {
-    fn eq(&self, other: &Self) -> bool {
-        self.settings == other.settings
     }
 }
 
