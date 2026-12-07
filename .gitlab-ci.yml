@@ -588,7 +588,12 @@ vscode-publish:
   script:
     - npm install -g @vscode/vsce ovsx
     - npx ovsx publish surfer-vscode/extension/extension.vsix -p ${VSIX_PAT}
-    - vsce publish -i surfer-vscode/extension/extension.vsix
+    # As of december 1 2026, publishing to the vscode marketplace is not supported outside
+    #
+    # GitHub CI, since vsce no longer supports personal access tokens for publishing.
+    # For now, we will disable publishing the microsoft vscode version automatically
+    #
+    # - vsce publish -i surfer-vscode/extension/extension.vsix
   only:
     - main
 
