@@ -812,10 +812,36 @@ pub(crate) fn get_parser(state: &SystemState) -> Command<Message> {
                             _ => return None,
                         };
 
-                        Some(Command::Terminal(Message::SetAnalogRenderStyle(
-                            MessageTarget::CurrentSelection,
-                            style,
-                        )))
+                        optional_single_word(
+                            vec![
+                                "viewport".to_string(),
+                                "global".to_string(),
+                                "type".to_string(),
+                            ],
+                            Box::new(move |scale| {
+                                let main_message = Message::SetAnalogRenderStyle(
+                                    MessageTarget::CurrentSelection,
+                                    style,
+                                );
+
+                                let scale_message = match scale {
+                                    "viewport" => Some(AnalogYAxisScale::Viewport),
+                                    "global" => Some(AnalogYAxisScale::Global),
+                                    "type" => Some(AnalogYAxisScale::TypeLimits),
+                                    _ => None,
+                                }
+                                .map(|x| {
+                                    Message::SetAnalogYScale(MessageTarget::CurrentSelection, x)
+                                });
+
+                                Some(Command::Terminal(Message::Batch(
+                                    [main_message]
+                                        .into_iter()
+                                        .chain(scale_message.into_iter())
+                                        .collect(),
+                                )))
+                            }),
+                        )
                     }),
                 ),
                 "item_set_analog_scale" => single_word(
@@ -832,7 +858,10 @@ pub(crate) fn get_parser(state: &SystemState) -> Command<Message> {
                             _ => return None,
                         };
 
-                        Some(Command::Terminal(Message::SetAnalogYScale(MessageTarget::CurrentSelection, scale)))
+                        Some(Command::Terminal(Message::SetAnalogYScale(
+                            MessageTarget::CurrentSelection,
+                            scale,
+                        )))
                     }),
                 ),
                 "item_unset_color" => Some(Command::Terminal(Message::ItemColorChange(
