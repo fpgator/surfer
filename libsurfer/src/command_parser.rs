@@ -6,6 +6,7 @@ use std::{fs, str::FromStr};
 use camino::Utf8PathBuf;
 
 use crate::config::ArrowKeyBindings;
+use crate::displayed_item::AnalogYAxisScale;
 use crate::displayed_item_tree::{Node, VisibleItemIndex};
 use crate::frame_buffer::FrameBufferColorMode;
 use crate::fzcmd::{Command, ParamGreed};
@@ -18,7 +19,7 @@ use crate::wave_source::LoadOptions;
 use crate::{
     SystemState,
     clock_highlighting::ClockHighlightType,
-    displayed_item::{AnalogRenderStyle, AnalogSettings, DisplayedItem},
+    displayed_item::{AnalogRenderStyle, DisplayedItem},
     message::Message,
     toolbar::toolbar_group_specs,
     util::{alpha_idx_to_uint_idx, uint_idx_to_alpha_idx},
@@ -290,6 +291,7 @@ pub(crate) fn get_parser(state: &SystemState) -> Command<Message> {
             "item_set_format",
             "item_set_height",
             "item_set_analog",
+            "item_set_analog_scale",
             "item_unset_color",
             "item_unset_background_color",
             "item_unfocus",
@@ -796,29 +798,76 @@ pub(crate) fn get_parser(state: &SystemState) -> Command<Message> {
                         )))
                     }),
                 ),
-                "item_set_analog" => single_word(
+                "item_set_analog" => Some(Command::NonTerminal(
+                    ParamGreed::Word,
                     vec![
                         "off".to_string(),
                         "step".to_string(),
                         "interpolated".to_string(),
                     ],
-                    Box::new(|word| {
-                        let settings = match word {
+                    Box::new(|word, rest| {
+                        let style = match word {
                             "off" => None,
-                            "step" => Some(AnalogSettings {
-                                render_style: AnalogRenderStyle::Step,
-                                ..Default::default()
-                            }),
-                            "interpolated" => Some(AnalogSettings {
-                                render_style: AnalogRenderStyle::Interpolated,
-                                ..Default::default()
-                            }),
+                            "step" => Some(AnalogRenderStyle::Step),
+                            "interpolated" => Some(AnalogRenderStyle::Interpolated),
+                            _ => return None,
+                        };
+                        let main_message =
+                            Message::SetAnalogRenderStyle(MessageTarget::CurrentSelection, style);
+
+                        if rest.is_empty() {
+                            Some(Command::Terminal(main_message))
+                        } else {
+                            Some(Command::NonTerminal(
+                                ParamGreed::OptionalWord,
+                                vec![
+                                    "viewport".to_string(),
+                                    "global".to_string(),
+                                    "type".to_string(),
+                                ],
+                                Box::new(move |scale, _| {
+                                    // FIXME: duplicated code due to the function not being FnOnce
+                                    let main_message =
+                                        Message::SetAnalogRenderStyle(MessageTarget::CurrentSelection, style);
+
+                                    let scale_message = match scale {
+                                        "viewport" => Some(AnalogYAxisScale::Viewport),
+                                        "global" => Some(AnalogYAxisScale::Global),
+                                        "type" => Some(AnalogYAxisScale::TypeLimits),
+                                        _ => None,
+                                    }
+                                    .map(|x| {
+                                        Message::SetAnalogYScale(MessageTarget::CurrentSelection, x)
+                                    });
+
+                                    Some(Command::Terminal(Message::Batch(
+                                        [main_message]
+                                            .into_iter()
+                                            .chain(scale_message.into_iter())
+                                            .collect(),
+                                    )))
+                                }),
+                            ))
+                        }
+                    }),
+                )),
+                "item_set_analog_scale" => single_word(
+                    vec![
+                        "viewport".to_string(),
+                        "global".to_string(),
+                        "type".to_string(),
+                    ],
+                    Box::new(|word| {
+                        let scale = match word {
+                            "viewport" => AnalogYAxisScale::Viewport,
+                            "global" => AnalogYAxisScale::Global,
+                            "type" => AnalogYAxisScale::TypeLimits,
                             _ => return None,
                         };
 
-                        Some(Command::Terminal(Message::SetAnalogSettings(
+                        Some(Command::Terminal(Message::SetAnalogYScale(
                             MessageTarget::CurrentSelection,
-                            settings,
+                            scale,
                         )))
                     }),
                 ),
